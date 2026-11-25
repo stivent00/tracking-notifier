@@ -51,7 +51,15 @@ describe('persistencia contra PostgreSQL real', () => {
     try {
       await ds.initialize();
       await ds.runMigrations();
-      await ds.undoLastMigration();
+      // Revierte migraciones (de la mas nueva a la mas vieja) hasta quitar la columna `secreto`.
+      const tieneSecreto = async () =>
+        (
+          await ds.query(
+            `SELECT 1 FROM information_schema.columns
+              WHERE table_name = 'webhooks_tenant' AND column_name = 'secreto'`,
+          )
+        ).length > 0;
+      while (await tieneSecreto()) await ds.undoLastMigration();
       await ds.query(
         `INSERT INTO webhooks_tenant (tenant_id, url, actualizado_en)
          VALUES ('antiguo', 'https://cliente.example.com/hook', now())`,
